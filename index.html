@@ -103,15 +103,15 @@ main{max-width:1240px;margin:auto;padding:18px max(4vw,16px) 48px;display:grid;g
 #timer.on{box-shadow:inset 0 0 0 1.5px var(--rim)}
 #pk+.soft{margin-top:2px}#pk .chip{pointer-events:none}
 #total .big{font-size:clamp(34px,8vw,46px);font-variant-numeric:tabular-nums;margin:4px 0 2px}
-#total .seg button{padding:0 12px}
+#total .all{justify-content:space-between;align-items:baseline;margin-top:6px}
 #sum .v{font-variant-numeric:tabular-nums;text-align:right}
 </style>
 <main id="app" hidden>
 <section id="timer" aria-label="타이머"><p id="clk" class="num" role="timer">0:00:00</p><p id="tn"></p>
 <button id="tgo" class="go">시작</button>
 <div><p class="soft" id="pl" style="margin-bottom:6px">무엇을 공부할까요?</p><div id="pk" role="group" aria-labelledby="pl"></div></div></section>
-<section id="total" aria-labelledby="wt"><div class="bar"><h3 id="wt">공부 시간 합계</h3><div class="seg" id="rs" role="group" aria-label="합계 범위"><button id="r-d" data-r="d">하루</button><button id="r-w" data-r="w">1주</button><button id="r-m" data-r="m">1달</button><button id="r-a" data-r="a">전체</button></div></div>
-<p class="num big" id="wb"></p><p id="wc" class="soft"></p>
+<section id="total" aria-labelledby="wt"><h3 id="wt">공부 시간 합계</h3>
+<p class="row all"><span>전체</span><span class="num big" id="wb"></span></p>
 <ul id="sum"></ul><p id="we" class="empty">아직 잰 시간이 없어요. 타이머를 켜면 과목별로 자동으로 합산돼요.</p></section>
 <section id="cal" aria-label="달력">
 <div class="bar"><div class="row nav"><button id="cprev" aria-label="이전">‹</button><h2 id="lab"></h2><button id="cnext" aria-label="다음">›</button></div>
@@ -327,35 +327,32 @@ function day(){const t=todos(sel),b=blocks(sel),n=t.filter(x=>x[1].dn).length;
  $('tc').textContent=t.length?`${t.length}개 중 ${n}개 완료`:'';$('te').hidden=!!t.length;$('carry').hidden=n===t.length||sel===E;
  $('tl').innerHTML=t.map(([id,v])=>`<li class="${v.dn?'dn':''}"><label class="ck"><input type="checkbox" id="c-${esc(id)}" data-t="${esc(id)}" ${v.dn?'checked':''} aria-label="${esc(v.txt)} 완료"></label><button class="tx" id="e-${esc(id)}" data-e="${esc(id)}" title="눌러서 수정">${chip(v.sub)}<span class="w">${esc(v.txt)}</span>${spent(id)?`<span class="g">${dur(spent(id))} 기록</span>`:''}</button><button class="plain del" id="x-${esc(id)}" data-x="${esc(id)}" aria-label="${esc(v.txt)} 삭제">×</button></li>`).join('');
  $('sbar').innerHTML=subs().map((s,i)=>`<button class="s" id="s-${i}" data-s="${esc(s.id)}" style="${gv(s.c)}" aria-label="${esc(s.n)} 과목 수정">${esc(s.n)}</button>`).join('')+`<button class="n" id="snew">+ 과목 추가</button>`;
- const a=tot(b);$('bc').textContent=a?'합계 '+clock(a):'';$('be').hidden=!!b.length;
+ $('be').hidden=!!b.length;
  const lo=Math.min(360,...b.map(x=>Math.floor(x.s/180)*180)),hi=Math.max(1440,...b.map(x=>Math.ceil(x.e/180)*180)),pc=m=>(m-lo)/(hi-lo)*100;
  $('strip').innerHTML=b.map(x=>{const s=sub(x.sub)||{n:'',g:gv(7)},w=pc(x.e)-pc(x.s);return`<b class="${did(x)?'dn':''}" style="${s.g};left:${pc(x.s)}%;width:${w}%">${w>=s.n.length*4+2?esc(s.n):''}</b>`}).join('');
  let ax='';const st=hi-lo>1260?360:180;for(let m=lo;m<=hi;m+=st)ax+=`<span style="left:${pc(m)}%">${m>1440?m/60-24:m/60}시</span>`;$('ax').innerHTML=ax;
  $('bl').innerHTML=b.map(x=>{const i=esc(x.id);return`<li>${x.rep?`<label class="ck"><input type="checkbox" id="c-${i}" data-b="${i}" ${x.done?'checked':''} aria-label="${hm(x.s)} ${esc(x.txt)} 완료"></label>`:''}<button class="tx" id="e-${i}" data-e="${i}" title="눌러서 수정"><span class="num tm">${clock(len(x))} <span class="soft">${hm(x.s)} – ${x.e>1440?'다음 날 ':''}${hm(x.e)}${x.rep?' · '+REP.find(r=>r[0]===x.rep)?.[1]:''}</span></span>${chip(x.sub)}<span class="w">${esc(x.txt)}</span></button><button class="plain del" id="x-${i}" data-x="${i}" aria-label="${hm(x.s)} 기록 삭제">×</button></li>`}).join('')}
-/* 합계 창: 고른 날이 들어 있는 하루·1주·1달·전체. 켜져 있는 타이머의 시간도 매초 더해 보여 준다 */
-let range='d';try{const r=localStorage.getItem(LS+'-range');if(/^[dwma]$/.test(r))range=r}catch(e){}
-let base=new Map(),inR=()=>false;
+/* 합계 창: 지금까지 공부한 전체 시간과 과목별 시간. 켜져 있는 타이머의 시간도 매초 더해 보여 준다 */
+let base=new Map(),dayBase=0;
 const known=id=>subs().some(x=>x.id===id)?id:'?';
-function week(){const w=mon(sel);inR=d=>d>=S&&d<=E&&(range==='a'||(range==='d'?d===sel:range==='w'?mon(d)===w:mo(d)===mo(sel)));
- const ds=DAYS.filter(inR),z=ds[ds.length-1];base=new Map();let tn=0,td=0;
- for(const d of ds){for(const b of blocks(d))if(did(b)){const k=known(b.sub);base.set(k,(base.get(k)||0)+len(b))}for(const[,v]of todos(d)){tn++;if(v.dn)td++}}
- $('wc').textContent=(range==='d'?md(sel)+' '+WD[wd(sel)]+'요일':range==='m'?mo(sel)+'월':`${md(ds[0])} – ${mo(z)===mo(ds[0])?dd(z)+'일':md(z)}`)+(tn?` · 할 일 ${tn}개 중 ${td}개 완료`:'');
- document.querySelectorAll('#rs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.r===range));sums()}
-function sums(){const by=new Map(base),r=run();if(r&&inR(ymd(new Date(r.at)))){const k=known(r.sub);by.set(k,(by.get(k)||0)+gone(r))}
+function week(){base=new Map();for(const d of DAYS)for(const b of blocks(d))if(did(b)){const k=known(b.sub);base.set(k,(base.get(k)||0)+len(b))}
+ dayBase=tot(blocks(sel));sums()}
+function sums(){const by=new Map(base),r=run();let D=dayBase;if(r){const k=known(r.sub),t=gone(r);by.set(k,(by.get(k)||0)+t);if(ymd(new Date(r.at))===sel)D+=t}
+ $('bc').textContent=D?'이 날 합계 '+clock(D):'';
  const l=[...by].sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...l.map(x=>x[1]));$('wb').textContent=clock(l.reduce((a,x)=>a+Math.floor(x[1]),0));$('we').hidden=!!l.length;
  $('sum').innerHTML=l.map(([k,t])=>{const s=k==='?'?{n:'과목 없음',g:gv(7)}:sub(k);return`<li style="${s.g}"><span>${esc(s.n)}</span><div class="tr"><b style="width:${t/mx*100}%"></b></div><span class="v">${clock(t)}</span></li>`}).join('')}
 /* 타이머: 켠 시각만 저장해 두고 지금 시각과의 차이로 잰다. 창을 닫거나 다른 기기에서 열어도 이어진다 */
 const ymd=n=>n.getFullYear()+'-'+p2(n.getMonth()+1)+'-'+p2(n.getDate());
 const gone=(r,now=Date.now())=>Math.min(86400,Math.max(0,Math.floor((now-r.at)/1000)));
-let pk={},tt;
+let pk=null,tt;
 /* 켜져 있는 타이머. 재는 동안 할 일 이름이나 과목을 고치면 그 내용으로 */
 const run=()=>{const r=items.get('timer'),v=r&&items.get(r.t);return v?{...r,txt:v.txt,sub:v.sub||''}:r};
 const what=r=>chip(r.sub)+`<span class="w">${esc(r.txt)}</span>`;
-function timer(){const r=run(),T=today(),t=todos(T).filter(x=>!x[1].dn),l=subs();
- if(r)pk={t:r.t,sub:r.sub};else if(pk.t&&!t.some(x=>x[0]===pk.t))pk={};else if(pk.sub&&!pk.t&&!l.some(x=>x.id===pk.sub))pk={};
- const v=items.get(pk.t);$('timer').classList.toggle('on',!!r);$('tgo').classList.toggle('on',!!r);$('tgo').textContent=r?'정지하고 기록':'시작';
- $('tn').innerHTML=r?what(r)||'과목 없이 재는 중':T<S||T>E?'오늘은 플래너 기간이 아니라서 잴 수 없어요':pk.t?what(v):pk.sub?chip(pk.sub):'<span class="soft">할 일이나 과목을 고르고 시작하세요</span>';
- $('pk').innerHTML=t.map(([id,v])=>`<button id="p-${esc(id)}" data-p="${esc(id)}" aria-pressed="${id===pk.t}">${chip(v.sub)}<span class="w">${esc(v.txt)}</span></button>`).join('')+l.map((x,i)=>`<button id="q-${i}" data-q="${esc(x.id)}" aria-pressed="${!pk.t&&x.id===pk.sub}">${chip(x.id)}</button>`).join('')+(t.length||l.length?'':'<span class="soft">아래에서 과목이나 오늘 할 일을 추가하면 여기서 고를 수 있어요.</span>');
+function timer(){const r=run(),T=today(),t=todos(T).filter(x=>!x[1].dn);
+ if(r)pk=r.t;else if(!t.some(x=>x[0]===pk))pk=null;
+ const v=items.get(pk);$('timer').classList.toggle('on',!!r);$('tgo').classList.toggle('on',!!r);$('tgo').textContent=r?'정지하고 기록':'시작';
+ $('tn').innerHTML=r?what(r)||'과목 없이 재는 중':T<S||T>E?'오늘은 플래너 기간이 아니라서 잴 수 없어요':v?what(v):'<span class="soft">할 일을 고르고 시작하세요</span>';
+ $('pk').innerHTML=t.map(([id,v])=>`<button id="p-${esc(id)}" data-p="${esc(id)}" aria-pressed="${id===pk}">${chip(v.sub)}<span class="w">${esc(v.txt)}</span></button>`).join('')||'<span class="soft">오늘 할 일을 추가하면 여기서 고를 수 있어요.</span>';
  tick()}
 function tick(){clearTimeout(tt);const r=run();$('clk').textContent=clock(r?gone(r):0);document.title=r?clock(gone(r))+' '+(r.txt||sub(r.sub)?.n||'공부 중'):'공부자리';
  if(r){sums();tt=setTimeout(tick,1005-Math.max(0,Date.now()-r.at)%1000)}}
@@ -373,18 +370,16 @@ $('cprev').onclick=()=>step(-1);$('cnext').onclick=()=>step(1);
 $('dprev').onclick=()=>pick(add(sel,-1));$('dnext').onclick=()=>pick(add(sel,1));$('dnow').onclick=()=>pick(today());
 $('ft').onsubmit=e=>{e.preventDefault();const txt=$('tt').value.trim();if(!txt)return $('tt').focus();tx([[nid(),{k:'t',d:sel,txt,sub:$('ts').value,dn:false,o:Date.now()}]]);$('tt').value='';$('tt').focus()};
 $('carry').onclick=()=>{const l=todos(sel).filter(x=>!x[1].dn),n=add(sel,1);tx(l.map(([id,v],i)=>[id,{...v,d:n,o:Date.now()+i}]),`${l.length}개를 ${md(n)}로 옮겼어요`)};
-$('rs').onclick=e=>{const r=e.target.dataset.r;if(r){range=r;try{localStorage.setItem(LS+'-range',r)}catch(e){}week()}};
 /* 멈춘 타이머를 기록 하나로. 번호를 켠 시각으로 정해 두 기기에서 동시에 멈춰도 한 번만 남는다 */
 const record=r=>{const a=new Date(r.at),sec=gone(r),s=a.getHours()*60+a.getMinutes(),e=Math.min(s+1440,Math.max(s+1,s+Math.floor((a.getSeconds()+sec)/60)));
  return sec<10?[]:[['r'+r.at.toString(36),{k:'b',d:ymd(a),s,e,sec,sub:r.sub||'',txt:r.txt||'',...(r.t?{t:r.t}:{})}]]};
 const told=r=>{const t=gone(r);return t<10?'10초보다 짧아서 기록하지 않았어요':dur(t)+' 기록했어요'+(t>=18000?'. 켜 둔 채 잊었다면 아래 기록을 눌러 고치세요':'')};
-const begin=()=>{const v=items.get(pk.t);return['timer',{k:'s',at:Date.now(),sub:v?known(v.sub)==='?'?'':v.sub:pk.sub||'',txt:v?v.txt:'',...(v?{t:pk.t}:{})}]};
+const begin=()=>{const v=items.get(pk);return['timer',{k:'s',at:Date.now(),sub:known(v.sub)==='?'?'':v.sub,txt:v.txt,t:pk}]};
 $('tgo').onclick=()=>{if(!loaded)return toast('아직 불러오는 중이에요');const r=run(),T=today();if(r)return tx([['timer',null],...record(r)],told(r));
- if(T<S||T>E)return toast('오늘은 플래너 기간이 아니라서 잴 수 없어요');tx([begin()])};
-$('pk').onclick=e=>{const b=e.target.closest('button');if(!b)return;const{p,q}=b.dataset,r=run(),same=p?pk.t===p:!pk.t&&pk.sub===q;
- if(same){if(!r){pk={};timer()}return}pk=p?{t:p,sub:items.get(p)?.sub}:{sub:q};
+ if(T<S||T>E)return toast('오늘은 플래너 기간이 아니라서 잴 수 없어요');if(pk)return tx([begin()]);
+ if(todos(T).some(x=>!x[1].dn))return toast('공부할 할 일을 먼저 골라 주세요');pick(T);$('tt').focus();toast('오늘 할 일을 먼저 추가해 주세요')};
+$('pk').onclick=e=>{const id=e.target.closest('button')?.dataset.p,r=run();if(!id)return;if(pk===id){if(!r){pk=null;timer()}return}pk=id;
  if(r)tx([begin(),...record(r)],told(r)+'. 이어서 새로 재요');else timer()};
-const span=(a,b)=>{const s=mn(a);let e=mn(b);if(e<s)e+=1440;return[s,e]};
 $('tl').onchange=e=>{const id=e.target.dataset.t,v=items.get(id);if(v)tx([[id,{...v,dn:e.target.checked}]])};
 $('bl').onchange=e=>{const id=e.target.dataset.b,v=items.get(id);if(v){const l=(v.dn||[]).filter(d=>d!==sel);if(e.target.checked)l.push(sel);tx([[id,{...v,dn:l}]]);const w=items.get(v.t);if(e.target.checked&&w&&!w.dn)toast('이 할 일도 다 끝냈나요?',()=>tx([[v.t,{...w,dn:true}]]),'할 일 체크')}};
 let cur=null;
