@@ -68,8 +68,13 @@ header::before{content:"";position:absolute;inset:0;z-index:1;background:linear-
 <span id="cn"></span>
 <div class="in"><h1>겨울방학 플래너</h1><p><span>2026년 12월 16일 수요일부터</span> <span>2027년 3월 7일 일요일까지</span></p><p id="ls"></p><div id="stat" role="status">불러오는 중</div></div>
 </header>
+<section id="login" aria-labelledby="lh" hidden><h2 id="lh">로그인하고 이어서 쓰기</h2>
+<p>기록이 내 Google 계정에 저장돼서 휴대폰과 컴퓨터에서 같은 플래너를 볼 수 있어요. 이 기기에서는 한 번만 로그인하면 돼요.</p>
+<button id="gin" class="go">Google로 로그인</button><p id="lerr" role="alert"></p></section>
 
 <style>
+#login{max-width:460px;margin:0 auto;padding:44px 20px 90px;display:grid;gap:16px;text-align:center}
+#login h2{font-size:28px;line-height:1.3}#login .go{min-height:52px;font-size:17px}#lerr{color:var(--red)}
 main{max-width:1240px;margin:auto;padding:18px max(4vw,16px) 48px;display:grid;grid-template-columns:minmax(0,1fr);gap:30px}
 @media(min-width:900px){main{grid-template-columns:minmax(0,1.08fr) minmax(0,1fr);grid-template-rows:auto 1fr;column-gap:44px;padding-top:26px}#day{grid-column:2;grid-row:1/3}}
 .bar{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;flex-wrap:wrap}
@@ -92,7 +97,7 @@ main{max-width:1240px;margin:auto;padding:18px max(4vw,16px) 48px;display:grid;g
 .now{background:var(--ink);color:var(--bg);border-radius:6px;padding:1px 6px;font-weight:600}
 .hn{display:none}@media(min-width:1000px){.hn{display:block;color:var(--red)}}
 </style>
-<main>
+<main id="app" hidden>
 <section id="cal" aria-label="달력">
 <div class="bar"><div class="row nav"><button id="cprev" aria-label="이전">‹</button><h2 id="lab"></h2><button id="cnext" aria-label="다음">›</button></div>
 <div class="seg" role="group" aria-label="달력 범위"><button id="m-w" data-m="w">1주</button><button id="m-m" data-m="m">1달</button><button id="m-a" data-m="a">전체</button></div></div>
@@ -151,13 +156,14 @@ input[type=time],input[type=date]{-webkit-appearance:none;appearance:none;paddin
 #sum .tr b{position:absolute;inset:0 auto 0 0;background:linear-gradient(90deg,color-mix(in srgb,var(--b) 45%,var(--bg)),color-mix(in srgb,var(--l) 40%,var(--bg)))}#sum .tr b+b{background:linear-gradient(90deg,var(--a),var(--b) 55%,var(--l))}
 #sum .soft{grid-column:2}
 #foot{max-width:1240px;margin:auto;padding:0 max(4vw,16px) 88px;display:grid;gap:10px}
+#acct{display:grid;gap:10px;justify-items:start;margin-bottom:20px}
 #foot .row{flex-wrap:wrap}
 </style>
 <section id="week"><div class="bar"><h3 id="wt"></h3><span id="wc" class="soft"></span></div>
 <ul id="sum"></ul><p id="we" class="empty">이 주에 적은 시간이 없어요. 시간을 기록하면 과목별로 합산돼요.</p></section>
 </main>
-<footer id="foot"><h3>내 기록 보관</h3>
-<p class="soft">기록은 지금 쓰는 이 브라우저에만 저장돼요. 브라우저의 사이트 데이터를 지우면 함께 사라지고, 다른 기기에서는 보이지 않아요. 가끔 백업 파일을 저장해 두고, 기기를 옮길 때는 그 파일을 불러오세요.</p>
+<footer id="foot" hidden><div id="acct" hidden><h3>내 계정</h3><p id="who" class="soft"></p><button id="gout">로그아웃</button></div>
+<h3>내 기록 보관</h3><p class="soft" id="keep"></p>
 <div class="row"><button id="bout">백업 파일 저장</button><button id="bin">백업 불러오기</button><button id="inst" hidden>앱으로 설치</button><input type="file" id="bf" accept=".json,application/json" aria-label="백업 파일" hidden></div></footer>
 
 <style>
@@ -185,6 +191,7 @@ dialog .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 <div><p class="soft" style="margin-bottom:6px">색</p><div id="sw" role="radiogroup" aria-label="과목 색"></div></div><p id="serr" role="alert"></p><div class="end"><button type="button" class="rm" id="sdel">삭제</button><button type="button" id="scan">취소</button><button class="go" id="ssav">저장</button></div></form></dialog>
 <div id="toast" role="status" hidden><span id="tmsg"></span><button id="tun">되돌리기</button></div>
 
+<script src="firebase-config.js"></script>
 <script>{
 const $=i=>document.getElementById(i),S='2026-12-16',E='2027-03-07',G0='2026-12-14',DAY=864e5;
 const HOL={'2026-12-25':'성탄절','2027-01-01':'새해 첫날','2027-02-06':'설 연휴','2027-02-07':'설날','2027-02-08':'설 연휴','2027-02-09':'대체공휴일','2027-03-01':'삼일절'};
@@ -204,33 +211,65 @@ const dur=m=>{const h=Math.floor(m/60),r=m%60;return (h?h+'시간':'')+(h&&r?' '
 const ALL=[];for(let d=G0;d<=E;d=add(d,1))ALL.push(d);
 
 /* ---------- 저장 ---------- */
-const items=new Map(),q=new Map();let put=null,busy=false,fly=null,loaded=false,bad='';
-const LS='winter-planner-v1';
-const stat=()=>{const s=$('stat');s.textContent=bad||(!put||!loaded?'불러오는 중':q.size||fly?'저장 중':'이 브라우저에 자동 저장됨');
- if(bad&&q.size){const b=document.createElement('button');b.id='retry';b.textContent='다시 저장';b.onclick=()=>{bad='';pump()};s.append(b)}};
-const save=(id,v)=>{v?items.set(id,v):items.delete(id);q.delete(id);q.set(id,v);pump()};
-async function pump(){if(busy||!put)return stat();busy=true;
- while(q.size){const[id,v]=q.entries().next().value;q.delete(id);fly=[id,v];stat();let ok=false;
-  for(let i=0;i<3&&!ok;i++)try{await put(id,v);ok=true}catch(e){if(e?.name==='QuotaExceededError')break;await new Promise(r=>setTimeout(r,600*(i+1)+Math.random()*400))}
-  fly=null;if(!ok){if(!q.has(id))q.set(id,v);bad='저장하지 못했어요.';break}bad=''}
- busy=false;stat()}
-const take=docs=>{items.clear();for(const[id,v]of docs)items.set(id,v);for(const[id,v]of[...(fly?[fly]:[]),...q])v?items.set(id,v):items.delete(id)};
-/* 저장: 이 브라우저의 localStorage. 다른 탭에서 바꾼 내용을 덮지 않도록 매번 읽고 한 항목만 고쳐 쓴다 */
+/* cloud가 있으면 로그인 계정(Firestore)에, 없으면 이 브라우저(localStorage)에 저장한다 */
+const items=new Map(),failed=new Map(),LS='winter-planner-v1';let cloud=null,loaded=false,bad='',wait=false,stale=false;
+const stat=()=>{const s=$('stat');s.textContent=bad||(!loaded?'불러오는 중':!cloud?'이 브라우저에 자동 저장됨':!navigator.onLine||(stale&&!wait)?(wait?'인터넷 없음. 연결되면 계정에 저장돼요':'인터넷 없이 보는 중'):wait?'계정에 저장 중':'계정에 자동 저장됨');
+ if(bad&&failed.size){const b=document.createElement('button');b.id='retry';b.textContent='다시 저장';b.onclick=flush;s.append(b)}};
+const show=v=>{$('login').hidden=v!=='login';$('app').hidden=$('foot').hidden=v!=='app'};
+const take=docs=>{items.clear();for(const[id,v]of[...docs,...failed])v?items.set(id,v):items.delete(id)};
+const save=ops=>{for(const[id,v]of ops)v?items.set(id,v):items.delete(id);if(cloud)return cloud.write(ops);for(const[id,v]of ops){failed.delete(id);failed.set(id,v)}flush()};
+/* 브라우저 저장: 다른 탭에서 바꾼 내용을 덮지 않도록 매번 읽고 바뀐 항목만 고쳐 쓴다 */
 const read=()=>{const t=localStorage.getItem(LS);if(!t)return[];try{const o=JSON.parse(t);if(Array.isArray(o))return o.filter(valid)}catch(e){}
  localStorage.setItem(LS+'-broken',t);return[]};
-function connect(){let o=[];try{o=read()}catch(e){bad='이 브라우저가 저장을 막고 있어요. 창을 닫으면 기록이 사라져요.'}
- take(o);put=async(id,v)=>{const m=new Map(read());v?m.set(id,v):m.delete(id);localStorage.setItem(LS,JSON.stringify([...m]))};loaded=true;render();stat();pump()}
-addEventListener('storage',e=>{if(e.key===LS||e.key===null){try{take(read())}catch(e){return}render()}});
+function flush(){try{const m=new Map(read());for(const[id,v]of failed)v?m.set(id,v):m.delete(id);localStorage.setItem(LS,JSON.stringify([...m]));failed.clear();bad=''}catch(e){bad='저장하지 못했어요.'}stat()}
+function local(){let o=[];try{o=read()}catch(e){bad='이 브라우저가 저장을 막고 있어요. 창을 닫으면 기록이 사라져요.'}
+ take(o);loaded=true;$('keep').textContent='기록은 지금 쓰는 이 브라우저에만 저장돼요. 브라우저의 사이트 데이터를 지우면 함께 사라지고, 다른 기기에서는 보이지 않아요. 가끔 백업 파일을 저장해 두고, 기기를 옮길 때는 그 파일을 불러오세요.';
+ addEventListener('storage',e=>{if(e.key===LS||e.key===null){try{take(read())}catch(e){return}render()}});show('app');render();stat()}
+/* 계정 저장: 로그인은 이 브라우저에 계속 남고, 기록은 users/내 계정/items 아래에 항목마다 하나씩 */
+const LOGIN={'auth/popup-blocked':'로그인 창이 막혔어요. 이 사이트의 팝업을 허용하고 다시 눌러 주세요.','auth/network-request-failed':'인터넷 연결을 확인하고 다시 눌러 주세요.','auth/unauthorized-domain':'이 주소가 Firebase의 승인된 도메인에 없어요.','auth/operation-not-allowed':'Firebase에서 Google 로그인이 아직 꺼져 있어요.','auth/popup-closed-by-user':'','auth/cancelled-popup-request':''};
+async function connect(){const cfg=window.PLANNER_FIREBASE;if(!cfg)return local();
+ let F,app,auth,db;try{F=await import('./vendor/firebase.js');app=F.initializeApp(cfg);auth=F.getAuth(app);
+  db=F.initializeFirestore(app,{ignoreUndefinedProperties:true,localCache:F.persistentLocalCache({tabManager:F.persistentMultipleTabManager()})});
+  if(cfg.emulator){F.connectAuthEmulator(auth,'http://127.0.0.1:9099',{disableWarnings:true});F.connectFirestoreEmulator(db,'127.0.0.1',8080)}
+ }catch(e){bad='로그인 기능을 불러오지 못했어요. 인터넷을 확인하고 새로고침해 주세요.';return stat()}
+ let stop=null;
+ $('gin').onclick=async()=>{$('lerr').textContent='';$('gin').disabled=true;const g=new F.GoogleAuthProvider();g.setCustomParameters({prompt:'select_account'});
+  try{await F.signInWithPopup(auth,g)}catch(e){$('lerr').textContent=LOGIN[e?.code]??'로그인하지 못했어요. 잠시 뒤 다시 눌러 주세요. ('+(e?.code||'알 수 없는 오류')+')'}$('gin').disabled=false};
+ $('gout').onclick=async()=>{if(wait)return toast('아직 계정에 저장 중인 기록이 있어요. 인터넷에 연결된 뒤 로그아웃해 주세요');
+  $('gout').disabled=true;stop?.();stop=null;try{await F.signOut(auth);await F.terminate(db);await F.clearIndexedDbPersistence(db)}catch(e){}location.reload()};
+ F.onAuthStateChanged(auth,u=>{stop?.();stop=null;items.clear();cloud=null;loaded=false;bad='';
+  if(!u){$('stat').textContent='';if(/KAKAOTALK|Instagram|FBAN|FBAV|NAVER\(|Line\//i.test(navigator.userAgent))$('lerr').textContent='앱 안에서 열린 화면에서는 Google 로그인이 막힐 수 있어요. 크롬 같은 브라우저에서 이 주소를 열어 주세요.';show('login');return render()}
+  const col=F.collection(db,'users',u.uid,'items');let first=true;
+  cloud={write:ops=>{for(let i=0;i<ops.length;i+=400){const b=F.writeBatch(db);for(const[id,v]of ops.slice(i,i+400))v?b.set(F.doc(col,id),v):b.delete(F.doc(col,id));
+   b.commit().catch(()=>{bad='계정에 저장하지 못한 기록이 있어요. 새로고침한 뒤 다시 적어 주세요.';stat()})}}};
+  $('acct').hidden=false;$('who').textContent=(u.email||u.displayName||'내 계정')+' 계정으로 로그인되어 있어요. 로그아웃하기 전까지 이 기기에서 유지돼요.';
+  $('keep').textContent='기록은 로그인한 계정에 저장돼서, 다른 기기에서도 같은 계정으로 로그인하면 그대로 보여요. 인터넷이 없을 때 적은 내용은 연결되면 저장돼요. 백업 파일은 따로 보관하고 싶을 때 쓰세요.';
+  show('app');render();stat();
+  stop=F.onSnapshot(col,{includeMetadataChanges:true},s=>{wait=s.metadata.hasPendingWrites;stale=s.metadata.fromCache;
+   if(!stale||s.size)loaded=true;
+   if(s.docChanges().length||!items.size){take(s.docs.map(d=>[d.id,d.data()]).filter(valid));render()}
+   stat();if(first&&!stale){first=false;move()}},
+   e=>{loaded=true;bad=e?.code==='permission-denied'?'계정 저장소를 열 권한이 없어요. Firestore 규칙을 확인해 주세요.':'저장소 연결이 끊겼어요. 새로고침해 주세요.';stat()})})}
+addEventListener('online',()=>stat());addEventListener('offline',()=>stat());
+/* 로그인 전 이 브라우저에 적어 둔 기록을 계정으로 한 번 옮긴다. 원본은 다른 이름으로 남긴다 */
+function move(){let o;try{o=read()}catch(e){return}if(!o.length)return;const ops=merge(o,false);if(ops.length)save(ops);
+ try{localStorage.setItem(LS+'-moved',localStorage.getItem(LS));localStorage.removeItem(LS)}catch(e){}render();if(ops.length)toast('이 기기에 있던 기록을 계정으로 옮겼어요')}
+/* 밖에서 온 기록을 지금 기록에 합칠 때 할 일. 이름이 같은 과목은 하나로 보고, over면 같은 항목을 덮어쓴다 */
+function merge(list,over){const now=subs().map(s=>({...s})),to=new Map();let ch=false;
+ for(const s of list.find(x=>x[0]==='settings')?.[1].subs||[]){const a=now.find(x=>x.id===s.id),b=a||now.find(x=>x.n===s.n);
+  if(!b){now.push(s);ch=true}else if(!a)to.set(s.id,b.id);else if(over&&(a.n!==s.n||a.c!==s.c)){a.n=s.n;a.c=s.c;ch=true}}
+ const out=list.filter(([id])=>id!=='settings'&&(over||!items.has(id))).map(([id,v])=>[id,to.has(v.sub)?{...v,sub:to.get(v.sub)}:v]);
+ return ch?[['settings',{k:'s',subs:now}],...out]:out}
 /* 저장된 기록·백업 파일의 항목이 플래너가 쓰는 모양인지 확인 */
 const isD=x=>typeof x==='string'&&/^\d{4}-\d\d-\d\d$/.test(x),str=x=>x===undefined||typeof x==='string',days=x=>x===undefined||(Array.isArray(x)&&x.every(isD));
-const valid=r=>{if(!Array.isArray(r)||typeof r[0]!=='string'||!r[1]||typeof r[1]!=='object')return false;const[id,v]=r;
+const valid=r=>{if(!Array.isArray(r)||typeof r[0]!=='string'||!/^(?!__)[\w-]{1,64}$/.test(r[0])||!r[1]||typeof r[1]!=='object')return false;const[id,v]=r;
  if(id==='settings')return v.k==='s'&&Array.isArray(v.subs)&&v.subs.every(x=>x&&typeof x.id==='string'&&typeof x.n==='string'&&Number.isInteger(x.c));
  if(!isD(v.d)||!str(v.sub)||!str(v.txt))return false;
  return v.k==='t'?Number.isFinite(v.o):v.k==='b'&&Number.isFinite(v.s)&&Number.isFinite(v.e)&&v.s>=0&&v.s<1440&&v.e>v.s&&v.e<=v.s+1440&&str(v.rep)&&str(v.t)&&days(v.x)&&days(v.dn)&&(v.u===undefined||isD(v.u))};
 const nid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 let undo=null,tm;
 const toast=(m,u,l='되돌리기')=>{$('tmsg').textContent=m;$('tun').textContent=l;$('tun').hidden=!u;undo=u||null;$('toast').hidden=false;clearTimeout(tm);tm=setTimeout(()=>$('toast').hidden=true,u?7000:4000)};
-const tx=(ops,m)=>{const prev=ops.map(([id])=>[id,items.get(id)||null]);ops.forEach(o=>save(...o));render();if(m)toast(m,()=>{prev.forEach(o=>save(...o));render()})};
+const tx=(ops,m)=>{const prev=ops.map(([id])=>[id,items.get(id)||null]);save(ops);render();if(m)toast(m,()=>{save(prev);render()})};
 $('tun').onclick=()=>{$('toast').hidden=true;undo?.()};
 
 /* ---------- 데이터 읽기 ---------- */
@@ -347,10 +386,11 @@ let seen=today();document.addEventListener('visibilitychange',()=>{if(!document.
 $('bout').onclick=()=>{const u=URL.createObjectURL(new Blob([JSON.stringify({app:LS,saved:new Date().toISOString(),items:[...items]},null,1)],{type:'application/json'})),a=document.createElement('a');
  a.href=u;a.download='겨울방학플래너-백업-'+today()+'.json';a.click();setTimeout(()=>URL.revokeObjectURL(u),10000);toast('백업 파일을 저장했어요')};
 $('bin').onclick=()=>$('bf').click();
-$('bf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;let o;try{o=JSON.parse(await f.text())}catch(x){}
+$('bf').onchange=async e=>{if(!loaded){e.target.value='';return toast('아직 불러오는 중이에요')}const f=e.target.files[0];e.target.value='';if(!f)return;let o;try{o=JSON.parse(await f.text())}catch(x){}
  if(o?.app!==LS||!Array.isArray(o.items))return toast('이 플래너의 백업 파일이 아니에요');
  const ok=o.items.filter(valid),lost=o.items.length-ok.length;if(!ok.length)return toast('불러올 기록이 없어요');
- tx(ok.map(([id,v])=>{if(id!=='settings')return[id,v];const have=new Set(v.subs.map(x=>x.id));return[id,{k:'s',subs:[...v.subs,...subs().filter(x=>!have.has(x.id))]}]}),'백업을 불러왔어요'+(lost?`. 읽을 수 없는 ${lost}개는 뺐어요`:''))};
+ const ops=merge(ok,true);if(!ops.length)return toast('이미 모두 들어 있어요');
+ tx(ops,'백업을 불러왔어요'+(lost?`. 읽을 수 없는 ${lost}개는 뺐어요`:''))};
 /* 설치와 오프라인 */
 let ask=null;addEventListener('beforeinstallprompt',e=>{e.preventDefault();ask=e;$('inst').hidden=false});
 $('inst').onclick=async()=>{const a=ask;ask=null;$('inst').hidden=true;await a?.prompt()};

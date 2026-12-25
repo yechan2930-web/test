@@ -1,0 +1,12 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 로그인한 사람은 자기 기록만 읽고 쓸 수 있다. 나머지는 모두 막힌다.
+    match /users/{uid}/items/{id} {
+      allow read, delete: if request.auth != null && request.auth.uid == uid;
+      allow create, update: if request.auth != null && request.auth.uid == uid
+        && request.resource.data.k in ['t', 'b', 's']
+        && request.resource.data.size() <= 14;
+    }
+  }
+}
