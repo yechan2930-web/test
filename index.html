@@ -111,8 +111,8 @@ main{max-width:1240px;margin:auto;padding:18px max(4vw,16px) 48px;display:grid;g
 <button id="tgo" class="go">시작</button>
 <div><p class="soft" id="pl" style="margin-bottom:6px">무엇을 공부할까요?</p><div id="pk" role="group" aria-labelledby="pl"></div></div></section>
 <section id="total" aria-labelledby="wt"><h3 id="wt">공부 시간 합계</h3>
-<p class="row all"><span>전체</span><span class="num big" id="wb"></span></p>
-<ul id="sum"></ul><p id="we" class="empty">아직 잰 시간이 없어요. 타이머를 켜면 과목별로 자동으로 합산돼요.</p></section>
+<p class="row all"><span>오늘 전체</span><span class="num big" id="wb"></span></p>
+<ul id="sum"></ul><p id="we" class="empty">오늘 잰 시간이 아직 없어요. 타이머를 켜면 과목별로 자동으로 합산돼요.</p></section>
 <section id="cal" aria-label="달력">
 <div class="bar"><div class="row nav"><button id="cprev" aria-label="이전">‹</button><h2 id="lab"></h2><button id="cnext" aria-label="다음">›</button></div>
 <div class="seg" role="group" aria-label="달력 범위"><button id="m-w" data-m="w">1주</button><button id="m-m" data-m="m">1달</button><button id="m-a" data-m="a">전체</button></div></div>
@@ -332,12 +332,12 @@ function day(){const t=todos(sel),b=blocks(sel),n=t.filter(x=>x[1].dn).length;
  $('strip').innerHTML=b.map(x=>{const s=sub(x.sub)||{n:'',g:gv(7)},w=pc(x.e)-pc(x.s);return`<b class="${did(x)?'dn':''}" style="${s.g};left:${pc(x.s)}%;width:${w}%">${w>=s.n.length*4+2?esc(s.n):''}</b>`}).join('');
  let ax='';const st=hi-lo>1260?360:180;for(let m=lo;m<=hi;m+=st)ax+=`<span style="left:${pc(m)}%">${m>1440?m/60-24:m/60}시</span>`;$('ax').innerHTML=ax;
  $('bl').innerHTML=b.map(x=>{const i=esc(x.id);return`<li>${x.rep?`<label class="ck"><input type="checkbox" id="c-${i}" data-b="${i}" ${x.done?'checked':''} aria-label="${hm(x.s)} ${esc(x.txt)} 완료"></label>`:''}<button class="tx" id="e-${i}" data-e="${i}" title="눌러서 수정"><span class="num tm">${clock(len(x))} <span class="soft">${hm(x.s)} – ${x.e>1440?'다음 날 ':''}${hm(x.e)}${x.rep?' · '+REP.find(r=>r[0]===x.rep)?.[1]:''}</span></span>${chip(x.sub)}<span class="w">${esc(x.txt)}</span></button><button class="plain del" id="x-${i}" data-x="${i}" aria-label="${hm(x.s)} 기록 삭제">×</button></li>`}).join('')}
-/* 합계 창: 지금까지 공부한 전체 시간과 과목별 시간. 켜져 있는 타이머의 시간도 매초 더해 보여 준다 */
-let base=new Map(),dayBase=0;
+/* 합계 창: 오늘 하루 공부한 전체 시간과 과목별 시간. 켜져 있는 타이머의 시간도 매초 더해 보여 준다 */
+let base=new Map(),dayBase=0,baseDay='';
 const known=id=>subs().some(x=>x.id===id)?id:'?';
-function week(){base=new Map();for(const d of DAYS)for(const b of blocks(d))if(did(b)){const k=known(b.sub);base.set(k,(base.get(k)||0)+len(b))}
+function week(){base=new Map();baseDay=today();for(const b of blocks(baseDay))if(did(b)){const k=known(b.sub);base.set(k,(base.get(k)||0)+len(b))}
  dayBase=tot(blocks(sel));sums()}
-function sums(){const by=new Map(base),r=run();let D=dayBase;if(r){const k=known(r.sub),t=gone(r);by.set(k,(by.get(k)||0)+t);if(ymd(new Date(r.at))===sel)D+=t}
+function sums(){if(baseDay!==today())return week();const by=new Map(base),r=run();let D=dayBase;if(r){const k=known(r.sub),t=gone(r),d=ymd(new Date(r.at));if(d===baseDay)by.set(k,(by.get(k)||0)+t);if(d===sel)D+=t}
  $('bc').textContent=D?'이 날 합계 '+clock(D):'';
  const l=[...by].sort((a,b)=>b[1]-a[1]),mx=Math.max(1,...l.map(x=>x[1]));$('wb').textContent=clock(l.reduce((a,x)=>a+Math.floor(x[1]),0));$('we').hidden=!!l.length;
  $('sum').innerHTML=l.map(([k,t])=>{const s=k==='?'?{n:'과목 없음',g:gv(7)}:sub(k);return`<li style="${s.g}"><span>${esc(s.n)}</span><div class="tr"><b style="width:${t/mx*100}%"></b></div><span class="v">${clock(t)}</span></li>`}).join('')}
