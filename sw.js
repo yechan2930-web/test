@@ -1,5 +1,5 @@
 /* 사이트 파일: 인터넷이 되면 새 파일, 안 되면 저장해 둔 파일. 글꼴: 저장해 둔 것 먼저. */
-const PRE = 'winter-planner-', SITE = PRE + 'site-v3', FONT = PRE + 'font-v1';
+const PRE = 'winter-planner-', SITE = PRE + 'site-v4', FONT = PRE + 'font-v1';
 const FILES = ['./', 'firebase-config.js', 'vendor/firebase.js', 'manifest.webmanifest', 'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png'];
 
 self.addEventListener('install', e => {
